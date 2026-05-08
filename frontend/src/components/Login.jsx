@@ -1,11 +1,9 @@
-import React, { useState } from 'react';
-import { Eye, EyeOff } from 'lucide-react';
+import React, { useState, useEffect } from 'react';
+import { Eye, EyeOff, Instagram, Linkedin, Github, Globe } from 'lucide-react';
 import ImageMarquee from './ImageMarquee';
 import { useAuth } from '../contexts/AuthContext';
 import { useTheme } from '../contexts/ThemeContext';
 import Logo from '../assets/logo/logo.png';
-import { Instagram, Linkedin, Github, Globe } from 'lucide-react';
-import React, { useState, useEffect } from 'react';
 
 import topImage1 from '../assets/acm/1.png';
 import topImage2 from '../assets/acm/2.png';
@@ -326,7 +324,7 @@ const Login = ({ onLogin }) => {
         <div>
           <div className="mb-8">
             <h1 className="text-4xl font-bold mb-3 text-text dark:text-dark-text">
-              Hey there!, <br></br> welcome back to ACM recruitment portal
+              Hey there!, <br></br> welcome back to BetterATS
             </h1>
           </div>
           <form onSubmit={handleLoginSubmit} className="space-y-6">
@@ -611,11 +609,11 @@ const Login = ({ onLogin }) => {
 
           {renderForm()}
 
-          {/* Alumni Section */}
+          {/*  Section */}
           <div className="mt-12 w-full max-w-md mx-auto">
             <div className="text-center mb-4">
               <h3 className="text-lg font-semibold mb-2 text-primary dark:text-dark-primary">
-                Our Alumni Are At
+                Our Partners
               </h3>
             </div>
             <div className="h-20 overflow-hidden rounded-lg">
@@ -630,23 +628,20 @@ const Login = ({ onLogin }) => {
         {/* Top Section - Moderately increased height for photos */}
         <div className="h-[50%] flex flex-col">
           <div className="p-6 text-center">
-            <img src={Logo} alt="Logo" className="w-52 h-auto mx-auto" />
             <h2 className="text-2xl font-bold mb-2 text-background dark:text-dark-background">
-              ACM Amritapuri
+              BetterATS
             </h2>
             <p className="text-base font-medium text-background dark:text-dark-background">
-              Learn, Build, Belong
+              test
             </p>
           </div>
-          <div className="flex-1">
-            <ImageMarquee images={topImages} speed="medium" />
-          </div>
+
         </div>
         {/* Middle Section - Centered overlay */}
         <div className="absolute top-1/2 left-0 right-0 transform -translate-y-1/2 z-10">
           <div className="bg-gradient-to-r from-purple-900/80 to-purple-900/80 backdrop-blur-sm mx-8 rounded-2xl p-4 text-center">
             <h3 className="text-xl font-bold mb-2 text-background dark:text-dark-background">
-              Welcome to the ACM family
+              
             </h3>
 
           </div>
@@ -665,7 +660,7 @@ const Login = ({ onLogin }) => {
                 About us
               </h3>
               <p className="text-xs sm:text-sm lg:text-base text-background dark:text-dark-background leading-relaxed max-w-3xl mx-auto px-2 sm:px-0">
-                A community of tech enthusiasts exploring AI, Cybersecurity, Web & App Development, Blockchain, Game Development, and more — learn, create, and grow with us!
+                test
               </p>
             </div>
 

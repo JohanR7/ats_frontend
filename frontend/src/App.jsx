@@ -7,10 +7,10 @@ import { ThemeProvider } from './contexts/ThemeContext.jsx';
 import AppLayout from './components/AppLayout';
 import Login from './components/Login';
 import Dashboard from './components/Dashboard';
-import Challenges from './components/Challenges';
-import Leaderboard from './components/Leaderboard';
+import Jobs from './components/Jobs';
+import Applications from './components/Applications';
+import Profile from './components/Profile';
 // import Notifications from './components/Notifications';
-// import Profile from './components/Profile';
 import { notifications } from './data/mockData';
 
 function AppRoutes() {
@@ -44,10 +44,10 @@ function AppRoutes() {
         
         {/* Nested routes that will render inside AppLayout's <Outlet> */}
         <Route path="dashboard" element={<Dashboard />} />
-        <Route path="challenges" element={<Challenges />} />
-        <Route path="leaderboard" element={<Leaderboard />} />
+        <Route path="jobs" element={<Jobs />} />
+        <Route path="applications" element={<Applications />} />
+        <Route path="profile" element={<Profile />} />
         {/* <Route path="notifications" element={<Notifications />} /> */}
-        {/* <Route path="profile" element={<Profile />} /> */}
       </Route>
 
       {/* Catch-all route */}

@@ -1,373 +1,294 @@
-import React, { useState, useEffect, useCallback } from 'react';
-import { Trophy, Clipboard, Zap, TrendingUp, Star, Calendar, Clock, User } from 'lucide-react';
+import React, { useState } from 'react';
+import { motion } from 'framer-motion';
+import { 
+  Briefcase, ClipboardList, User, CheckCircle, Clock, AlertCircle, 
+  TrendingUp, ArrowRight, Calendar, FileText, Code2
+} from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import { Link } from "react-router-dom";
-
+import { applications } from '../data/mockData';
 
 const Dashboard = () => {
   const { auth } = useAuth();
 
-  const [dashboardData, setDashboardData] = useState({
-    roadmaps: [],
-    userProgress: {},
-    userStats: {
-      completedChallenges: 0,
-      totalPoints: 0,
-      currentLevel: 1,
-      globalRank: 0
-    }
-  });
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
-
-  // API Configuration
-  const API_BASE = 'https://aseam.acm.org/LMS/roadmaps/roadmap1.php';
-  const userId = auth?.user?.id || auth?.user?.student_id || '1003';
-
-  // API Helper with proper error handling
-  const apiCall = useCallback(async (url, options = {}) => {
-    const requestOptions = { ...options };
-    if (!(options.body instanceof FormData)) {
-      requestOptions.headers = {
-        'Content-Type': 'application/json',
-        ...(auth?.token && { 'Authorization': `Bearer ${auth.token}` }),
-        ...options.headers
-      };
-    }
-
-    try {
-      const response = await fetch(url, requestOptions);
-      const responseData = await response.json();
-
-      if (!response.ok) {
-        const errorMsg = responseData.error || `Request failed with status ${response.status}`;
-        throw new Error(errorMsg);
-      }
-
-      return responseData;
-    } catch (err) {
-      console.error('API Error:', err);
-      throw err;
-    }
-  }, [auth?.token]);
-
-  // Fetch functions (keeping the same logic but removing logging for brevity)
-  const fetchRoadmaps = useCallback(async () => {
-    try {
-      const data = await apiCall(`${API_BASE}/roadmaps`);
-      return data.success ? data.roadmaps : [];
-    } catch (error) {
-      console.error('Error fetching roadmaps:', error);
-      return [];
-    }
-  }, [apiCall]);
-
-  const fetchAllProgress = useCallback(async (roadmaps) => {
-    const progressPromises = roadmaps.map(async (roadmap) => {
-      const url = `${API_BASE}/roadmap/progress`;
-      const body = JSON.stringify({ roadmap_id: roadmap.id, user_id: userId });
-
-      try {
-        const response = await fetch(url, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body
-        });
-        const progressData = await response.json();
-
-        return {
-          roadmapId: roadmap.id,
-          progress: progressData.success ? progressData.progress : null
-        };
-      } catch (err) {
-        return { roadmapId: roadmap.id, progress: null };
-      }
-    });
-
-    const results = await Promise.all(progressPromises);
-    const progressMap = {};
-    results.forEach(({ roadmapId, progress }) => {
-      if (progress) {
-        progressMap[roadmapId] = progress;
-      }
-    });
-
-    return progressMap;
-  }, [userId]);
-
-
-
-  // New function to fetch user rank directly from API
-  const fetchUserRank = useCallback(async () => {
-    try {
-      const data = await apiCall(`${API_BASE}/student/rank?id=${userId}`);
-      return data.success ? (data.rank || 0) : 0;
-    } catch (error) {
-      console.error('Error fetching user rank:', error);
-      return 0;
-    }
-  }, [apiCall, userId]);
-
-  const calculateUserStats = useCallback((progressData, userRank) => {
-    let totalCompletedEvents = 0;
-    let totalPoints = 0;
-    let totalEvents = 0;
-
-    Object.values(progressData).forEach(progress => {
-      if (progress) {
-        totalCompletedEvents += parseInt(progress.completed_events) || 0;
-        totalPoints += parseInt(progress.total_points) || 0;
-        totalEvents += parseInt(progress.total_events) || 0;
-      }
-    });
-
-    const currentLevel = Math.floor(totalPoints / 250) + 1;
-
-    return {
-      completedChallenges: totalCompletedEvents,
-      totalPoints,
-      currentLevel,
-      globalRank: userRank,
-      totalEvents
-    };
-  }, []);
-
-  const fetchDashboardData = useCallback(async () => {
-    setLoading(true);
-    setError('');
-
-    try {
-      const [roadmaps, userRank] = await Promise.all([
-        fetchRoadmaps(),
-        fetchUserRank()
-      ]);
-
-      const userProgress = await fetchAllProgress(roadmaps);
-      const userStats = calculateUserStats(userProgress, userRank);
-
-      setDashboardData({
-        roadmaps,
-        userProgress,
-        userStats
-      });
-
-    } catch (err) {
-      setError(`Failed to load dashboard data: ${err.message}`);
-    } finally {
-      setLoading(false);
-    }
-  }, [fetchRoadmaps, fetchUserRank, fetchAllProgress, calculateUserStats]);
-
-  useEffect(() => {
-    if (userId) {
-      fetchDashboardData();
-    }
-  }, [fetchDashboardData, userId]);
-
-  // Helper functions
-  const getProgressPercentage = (progress) => {
-    if (!progress || !progress.total_events || progress.total_events === 0) return 0;
-    return Math.round((progress.completed_events / progress.total_events) * 100);
+  // Calculate application stats
+  const applicationStats = {
+    total: applications.length,
+    applied: applications.filter(app => app.status === 'applied').length,
+    assessment: applications.filter(app => app.status === 'assessment').length,
+    interview: applications.filter(app => app.status === 'interview').length,
+    selected: applications.filter(app => app.status === 'selected').length,
+    rejected: applications.filter(app => app.status === 'rejected').length
   };
 
-  const getLevelProgress = () => {
-    const { totalPoints, currentLevel } = dashboardData.userStats;
-    const pointsInCurrentLevel = totalPoints % 250;
-    return Math.round((pointsInCurrentLevel / 250) * 100);
-  };
+  // Get recent applications (latest 3)
+  const recentApplications = applications.slice(0, 3);
 
-  const getRecentChallenges = () => {
-    return dashboardData.roadmaps.slice(0, 3).map(roadmap => {
-      const progress = dashboardData.userProgress[roadmap.id];
-      return {
-        id: roadmap.id,
-        title: roadmap.title,
-        progress: getProgressPercentage(progress),
-        completed: progress && progress.completed_events > 0,
-      };
-    });
-  };
+  // Get pending assessments
+  const pendingAssessments = applications.flatMap(app => 
+    (app.assessments || []).map(assessment => ({
+      ...assessment,
+      jobTitle: app.jobTitle,
+      company: app.company,
+      applicationId: app.id
+    }))
+  ).filter(a => a.status === 'pending').slice(0, 2);
 
-  if (loading) {
-    return (
-      <div className="p-6 bg-background dark:bg-dark-background text-text dark:text-dark-text min-h-screen transition-colors duration-300">
-        <div className="flex items-center justify-center min-h-96">
-          <div className="text-center">
-            <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary dark:border-dark-primary mx-auto mb-4"></div>
-            <p>Loading dashboard...</p>
-          </div>
-        </div>
-      </div>
-    );
-  }
+  // Get upcoming interviews
+  const upcomingInterviews = applications.flatMap(app =>
+    (app.interviews || []).map(interview => ({
+      ...interview,
+      jobTitle: app.jobTitle,
+      company: app.company
+    }))
+  ).slice(0, 2);
 
-  if (error) {
-    return (
-      <div className="p-6 bg-background dark:bg-dark-background text-text dark:text-dark-text min-h-screen transition-colors duration-300">
-        <div className="bg-red-500/20 dark:bg-red-900/30 text-red-700 dark:text-red-300 border border-red-500/50 dark:border-red-700/50 rounded-lg p-4 mb-6">
-          <h3 className="font-semibold mb-2">Error Loading Dashboard</h3>
-          <p>{error}</p>
-          <button
-            onClick={fetchDashboardData}
-            className="mt-3 px-4 py-2 bg-red-600 text-white rounded hover:bg-red-700 transition-colors duration-200"
-          >
-            Retry
-          </button>
-        </div>
-      </div>
-    );
-  }
+  const statCards = [
+    { icon: Briefcase, label: 'Total Applications', value: applicationStats.total, color: 'primary' },
+    { icon: Clock, label: 'In Assessment', value: applicationStats.assessment, color: 'secondary' },
+    { icon: Calendar, label: 'Interviews', value: applicationStats.interview, color: 'accent' },
+    { icon: CheckCircle, label: 'Selected', value: applicationStats.selected, color: 'green-500' }
+  ];
 
-  const { userStats, roadmaps, userProgress } = dashboardData;
-  const levelProgress = getLevelProgress();
-  const recentChallenges = getRecentChallenges();
-  const nextLevelPoints = (userStats.currentLevel) * 250;
-
-  const statsCards = [
-    { icon: Clipboard, label: 'Challenges', value: userStats.completedChallenges, unit: 'Completed', color: 'primary' },
-    { icon: Star, label: 'Total Points', value: userStats.totalPoints.toLocaleString(), unit: 'Earned', color: 'secondary' },
-    { icon: TrendingUp, label: 'Current Level', value: userStats.currentLevel, unit: `Next in ${nextLevelPoints - userStats.totalPoints} pts`, color: 'primary' },
-    { icon: Trophy, label: 'Rank', value: userStats.globalRank > 0 ? `#${userStats.globalRank}` : 'N/A', unit: userStats.globalRank > 0 ? 'Global Position' : 'Not Ranked', color: 'secondary' }
+  const quickActions = [
+    { icon: Briefcase, label: 'Browse Jobs', link: '/jobs', desc: 'Find new opportunities' },
+    { icon: ClipboardList, label: 'Applications', link: '/applications', desc: 'Track your progress' },
+    { icon: User, label: 'My Profile', link: '/profile', desc: 'Update your resume' }
   ];
 
   return (
-    <div className="ml-1 space-y-5 bg-background dark:bg-dark-background text-text dark:text-dark-text transition-colors duration-300">
-
+    <div className="space-y-6 bg-background dark:bg-dark-background text-text dark:text-dark-text min-h-screen">
       {/* Welcome Section */}
-      <div className="bg-gradient-to-r from-primary/10 dark:from-dark-primary/10 to-secondary/10 dark:to-dark-secondary/10 backdrop-blur-sm border border-primary/20 dark:border-dark-primary/20 rounded-2xl p-6">
-        <div className="flex items-center gap-4">
-          <div className="w-16 h-16 bg-primary/20 dark:bg-dark-primary/20 rounded-full flex items-center justify-center">
-            <User className="w-8 h-8 text-primary dark:text-dark-primary" />
+      <motion.div
+        initial={{ opacity: 0, y: -20 }}
+        animate={{ opacity: 1, y: 0 }}
+        className="bg-gradient-to-r from-primary/10 dark:from-dark-primary/10 to-secondary/10 dark:to-dark-secondary/10 backdrop-blur-sm border border-primary/20 dark:border-dark-primary/20 rounded-2xl p-8"
+      >
+        <div className="flex items-center gap-6">
+          <div className="w-20 h-20 bg-primary/20 dark:bg-dark-primary/20 rounded-full flex items-center justify-center">
+            <User className="w-10 h-10 text-primary dark:text-dark-primary" />
           </div>
           <div>
-            <h1 className="text-2xl font-bold text-text dark:text-dark-text">
-              Welcome back, {auth?.user?.name || auth?.user?.student_name || 'Student'}!
+            <h1 className="text-3xl font-bold text-text dark:text-dark-text">
+              Welcome back, {auth?.user?.name || 'Candidate'}!
             </h1>
-            <p className="text-primary dark:text-dark-primary">Ready to tackle new challenges today?</p>
+            <p className="text-primary dark:text-dark-primary mt-1">Track your job applications and interview progress</p>
           </div>
         </div>
-      </div>
+      </motion.div>
 
       {/* Stats Grid */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-        {statsCards.map((stat, index) => (
-          <div key={index} className="bg-white/60 dark:bg-dark-background/50 backdrop-blur-sm border border-gray-200/80 dark:border-gray-700/60 rounded-xl p-6 hover:border-primary/50 dark:hover:border-dark-primary/50 transition-all duration-300">
-            <div className="flex items-center gap-3 mb-2">
-              <div className={`w-10 h-10 rounded-lg flex items-center justify-center ${stat.color === 'primary'
-                ? 'bg-primary/20 dark:bg-dark-primary/20'
-                : 'bg-secondary/20 dark:bg-dark-secondary/20'
-                }`}>
-                <stat.icon className={`w-5 h-5 ${stat.color === 'primary'
-                  ? 'text-primary dark:text-dark-primary'
-                  : 'text-secondary dark:text-dark-secondary'
-                  }`} />
+        {statCards.map((stat, index) => (
+          <motion.div
+            key={index}
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: index * 0.1 }}
+            className="bg-white/60 dark:bg-dark-background/50 backdrop-blur-sm border border-gray-200/80 dark:border-gray-700/60 rounded-xl p-6 hover:border-primary/50 dark:hover:border-dark-primary/50 transition-all duration-300"
+          >
+            <div className="flex items-center justify-between mb-4">
+              <div className={`w-10 h-10 rounded-lg flex items-center justify-center ${
+                stat.color.includes('green')
+                  ? 'bg-green-500/20'
+                  : stat.color === 'primary'
+                  ? 'bg-primary/20 dark:bg-dark-primary/20'
+                  : stat.color === 'secondary'
+                  ? 'bg-secondary/20 dark:bg-dark-secondary/20'
+                  : 'bg-accent/20 dark:bg-dark-accent/20'
+              }`}>
+                <stat.icon className={`w-5 h-5 ${
+                  stat.color.includes('green')
+                    ? 'text-green-600'
+                    : stat.color === 'primary'
+                    ? 'text-primary dark:text-dark-primary'
+                    : stat.color === 'secondary'
+                    ? 'text-secondary dark:text-dark-secondary'
+                    : 'text-accent dark:text-dark-accent'
+                }`} />
               </div>
               <span className="text-gray-600 dark:text-gray-400 text-sm">{stat.label}</span>
             </div>
-            <p className="text-2xl font-bold text-text dark:text-dark-text">{stat.value}</p>
-            <p className={`text-sm font-medium ${stat.color === 'primary'
-              ? 'text-primary dark:text-dark-primary'
-              : 'text-secondary dark:text-dark-secondary'
-              }`}>{stat.unit}</p>
-          </div>
+            <p className="text-3xl font-bold text-text dark:text-dark-text">{stat.value}</p>
+          </motion.div>
         ))}
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        {/* Level Progress */}
-        <div className="bg-white/60 dark:bg-dark-background/50 backdrop-blur-sm border border-gray-200/80 dark:border-gray-700/60 rounded-xl p-6">
-          <div className="flex items-center justify-between mb-4">
-            <h2 className="text-xl font-semibold text-text dark:text-dark-text">Level Progress</h2>
-            <span className="text-sm text-gray-500 dark:text-gray-400">Level {userStats.currentLevel}</span>
+      {/* Main Content Grid */}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        {/* Recent Applications */}
+        <motion.div
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 0.2 }}
+          className="lg:col-span-2 bg-white/60 dark:bg-dark-background/50 backdrop-blur-sm border border-gray-200/80 dark:border-gray-700/60 rounded-xl p-6"
+        >
+          <div className="flex items-center justify-between mb-6">
+            <h2 className="text-xl font-bold text-text dark:text-dark-text">Recent Applications</h2>
+            <Link to="/applications" className="flex items-center gap-2 text-primary dark:text-dark-primary hover:opacity-80 transition-opacity">
+              View All
+              <ArrowRight className="w-4 h-4" />
+            </Link>
           </div>
-          <div className="mb-4">
-            <div className="flex justify-between text-sm text-gray-600 dark:text-gray-400 mb-2">
-              <span>{userStats.totalPoints % 250} / 250 XP</span>
-              <span>{levelProgress}%</span>
-            </div>
-            <div className="w-full bg-gray-200/80 dark:bg-gray-700/80 rounded-full h-3 overflow-hidden">
-              <div
-                className="h-full bg-gradient-to-r from-primary dark:from-dark-primary to-secondary dark:to-dark-secondary rounded-full transition-all duration-1000 ease-out"
-                style={{ width: `${levelProgress}%` }}
-              ></div>
-            </div>
-          </div>
-          <p className="text-gray-500 dark:text-gray-400 text-sm">
-            Complete more challenges to reach Level {userStats.currentLevel + 1}!
-          </p>
-        </div>
-
-        {/* Recent Activity */}
-        <div className="bg-white/60 dark:bg-dark-background/50 backdrop-blur-sm border border-gray-200/80 dark:border-gray-700/60 rounded-xl p-6">
-          <div className="flex items-center justify-between mb-4">
-            <h2 className="text-xl font-semibold text-text dark:text-dark-text">Recent Quest Lines</h2>
-            <Clock className="w-5 h-5 text-gray-500 dark:text-gray-400" />
-          </div>
-          <div className="space-y-3">
-            {recentChallenges.length > 0 ? (
-              recentChallenges.map((challenge) => (
-                <div key={challenge.id} className="flex items-center gap-3 p-3 bg-gray-100/70 dark:bg-gray-800/70 rounded-lg hover:bg-gray-200/90 dark:hover:bg-gray-700/90 transition-all duration-200">
-                  <div className={`w-2 h-2 rounded-full ${challenge.completed
-                    ? 'bg-primary dark:bg-dark-primary'
-                    : 'bg-secondary dark:bg-dark-secondary'
-                    }`}></div>
-                  <div className="flex-1">
-                    <p className="text-text dark:text-dark-text text-sm font-medium">{challenge.title}</p>
-                    <p className="text-gray-500 dark:text-gray-400 text-xs">{challenge.progress || 0}% complete</p>
+          <div className="space-y-4">
+            {recentApplications.length > 0 ? (
+              recentApplications.map((app, idx) => (
+                <motion.div
+                  key={app.id}
+                  initial={{ opacity: 0, x: -20 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  transition={{ delay: 0.3 + idx * 0.1 }}
+                  className="p-4 bg-gray-100/70 dark:bg-gray-800/70 rounded-lg hover:bg-gray-200/90 dark:hover:bg-gray-700/90 transition-all duration-200 border-l-4 border-primary dark:border-dark-primary"
+                >
+                  <div className="flex items-start justify-between">
+                    <div className="flex-1">
+                      <h3 className="font-semibold text-text dark:text-dark-text">{app.jobTitle}</h3>
+                      <p className="text-sm text-gray-600 dark:text-gray-400">{app.company} • {app.location}</p>
+                    </div>
+                    <span className={`px-3 py-1 rounded-full text-xs font-semibold ${
+                      app.status === 'applied' ? 'bg-blue-100 dark:bg-blue-900/30 text-blue-700 dark:text-blue-400' :
+                      app.status === 'assessment' ? 'bg-yellow-100 dark:bg-yellow-900/30 text-yellow-700 dark:text-yellow-400' :
+                      app.status === 'interview' ? 'bg-purple-100 dark:bg-purple-900/30 text-purple-700 dark:text-purple-400' :
+                      app.status === 'selected' ? 'bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-400' :
+                      'bg-red-100 dark:bg-red-900/30 text-red-700 dark:text-red-400'
+                    }`}>
+                      {app.status.charAt(0).toUpperCase() + app.status.slice(1)}
+                    </span>
                   </div>
-
-                </div>
+                  <p className="text-xs text-gray-500 dark:text-gray-500 mt-2">Applied: {new Date(app.appliedDate).toLocaleDateString()}</p>
+                </motion.div>
               ))
             ) : (
-              <p className="text-gray-500 dark:text-gray-400 text-sm">No quest lines available</p>
+              <p className="text-gray-500 dark:text-gray-400 text-center py-8">No applications yet. <Link to="/jobs" className="text-primary dark:text-dark-primary hover:underline">Browse jobs</Link></p>
             )}
           </div>
-        </div>
+        </motion.div>
+
+        {/* Quick Stats */}
+        <motion.div
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 0.3 }}
+          className="bg-white/60 dark:bg-dark-background/50 backdrop-blur-sm border border-gray-200/80 dark:border-gray-700/60 rounded-xl p-6"
+        >
+          <h2 className="text-xl font-bold text-text dark:text-dark-text mb-6">Application Status</h2>
+          <div className="space-y-4">
+            {[
+              { label: 'Applied', value: applicationStats.applied, color: 'bg-blue-500' },
+              { label: 'Assessment', value: applicationStats.assessment, color: 'bg-yellow-500' },
+              { label: 'Interview', value: applicationStats.interview, color: 'bg-purple-500' },
+              { label: 'Selected', value: applicationStats.selected, color: 'bg-green-500' },
+              { label: 'Rejected', value: applicationStats.rejected, color: 'bg-red-500' }
+            ].map((item, idx) => (
+              <div key={idx}>
+                <div className="flex justify-between text-sm mb-2">
+                  <span className="text-gray-600 dark:text-gray-400 font-medium">{item.label}</span>
+                  <span className="font-bold text-text dark:text-dark-text">{item.value}</span>
+                </div>
+                <div className="w-full bg-gray-200 dark:bg-gray-700 rounded-full h-2">
+                  <div
+                    className={`h-2 rounded-full transition-all duration-500 ${item.color}`}
+                    style={{ width: `${(item.value / applicationStats.total) * 100}%` }}
+                  ></div>
+                </div>
+              </div>
+            ))}
+          </div>
+        </motion.div>
+      </div>
+
+      {/* Pending Assessments & Upcoming Interviews */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        {/* Pending Assessments */}
+        <motion.div
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 0.4 }}
+          className="bg-white/60 dark:bg-dark-background/50 backdrop-blur-sm border border-gray-200/80 dark:border-gray-700/60 rounded-xl p-6"
+        >
+          <div className="flex items-center gap-3 mb-6">
+            <Code2 className="w-6 h-6 text-secondary dark:text-dark-secondary" />
+            <h2 className="text-xl font-bold text-text dark:text-dark-text">Pending Assessments</h2>
+          </div>
+          {pendingAssessments.length > 0 ? (
+            <div className="space-y-3">
+              {pendingAssessments.map((assessment, idx) => (
+                <motion.div
+                  key={idx}
+                  initial={{ opacity: 0, x: -20 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  transition={{ delay: 0.5 + idx * 0.1 }}
+                  className="p-4 bg-secondary/10 dark:bg-dark-secondary/10 rounded-lg border border-secondary/30 dark:border-dark-secondary/30"
+                >
+                  <p className="font-semibold text-text dark:text-dark-text">{assessment.title}</p>
+                  <p className="text-sm text-gray-600 dark:text-gray-400 mt-1">{assessment.company}</p>
+                  <p className="text-xs text-secondary dark:text-dark-secondary mt-2 font-medium">Duration: {assessment.duration} mins • Type: {assessment.type.toUpperCase()}</p>
+                </motion.div>
+              ))}
+            </div>
+          ) : (
+            <p className="text-gray-500 dark:text-gray-400 text-center py-8">No pending assessments</p>
+          )}
+        </motion.div>
+
+        {/* Upcoming Interviews */}
+        <motion.div
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 0.5 }}
+          className="bg-white/60 dark:bg-dark-background/50 backdrop-blur-sm border border-gray-200/80 dark:border-gray-700/60 rounded-xl p-6"
+        >
+          <div className="flex items-center gap-3 mb-6">
+            <Calendar className="w-6 h-6 text-accent dark:text-dark-accent" />
+            <h2 className="text-xl font-bold text-text dark:text-dark-text">Upcoming Interviews</h2>
+          </div>
+          {upcomingInterviews.length > 0 ? (
+            <div className="space-y-3">
+              {upcomingInterviews.map((interview, idx) => (
+                <motion.div
+                  key={idx}
+                  initial={{ opacity: 0, x: -20 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  transition={{ delay: 0.6 + idx * 0.1 }}
+                  className="p-4 bg-accent/10 dark:bg-dark-accent/10 rounded-lg border border-accent/30 dark:border-dark-accent/30"
+                >
+                  <p className="font-semibold text-text dark:text-dark-text">{interview.type} Interview</p>
+                  <p className="text-sm text-gray-600 dark:text-gray-400 mt-1">{interview.company}</p>
+                  <p className="text-xs text-accent dark:text-dark-accent mt-2 font-medium">Interviewer: {interview.interviewerName}</p>
+                </motion.div>
+              ))}
+            </div>
+          ) : (
+            <p className="text-gray-500 dark:text-gray-400 text-center py-8">No scheduled interviews</p>
+          )}
+        </motion.div>
       </div>
 
       {/* Quick Actions */}
-      <div className="bg-white/60 dark:bg-dark-background/50 backdrop-blur-sm border border-gray-200/80 dark:border-gray-700/60 rounded-xl p-6">
-        <h2 className="text-xl font-semibold text-text dark:text-dark-text mb-4">Quick Actions</h2>
+      <motion.div
+        initial={{ opacity: 0, y: 20 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ delay: 0.6 }}
+        className="bg-white/60 dark:bg-dark-background/50 backdrop-blur-sm border border-gray-200/80 dark:border-gray-700/60 rounded-xl p-6"
+      >
+        <h2 className="text-xl font-bold text-text dark:text-dark-text mb-6">Quick Actions</h2>
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          <button
-            onClick={fetchDashboardData}
-            className="flex items-center gap-3 p-4 bg-primary/10 dark:bg-dark-primary/10 border border-primary/20 dark:border-dark-primary/20 rounded-lg hover:bg-primary/20 dark:hover:bg-dark-primary/20 transition-all duration-200 group"
-          >
-            <Zap className="w-6 h-6 text-primary dark:text-dark-primary group-hover:scale-110 transition-transform duration-200" />
-            <div className="text-left">
-              <p className="text-text dark:text-dark-text font-medium">Refresh Data</p>
-              <p className="text-gray-500 dark:text-gray-400 text-sm">Update dashboard info</p>
-            </div>
-          </button>
-
-          <Link
-            to="/leaderboard"
-            className="flex items-center gap-3 p-4 bg-secondary/10 dark:bg-dark-secondary/10 
-                   border border-secondary/20 dark:border-dark-secondary/20 rounded-lg 
-                   hover:bg-secondary/20 dark:hover:bg-dark-secondary/20 
-                   transition-all duration-200 group"
-          >
-            <Trophy className="w-6 h-6 text-secondary dark:text-dark-secondary group-hover:scale-110 transition-transform duration-200" />
-            <div className="text-left">
-              <p className="text-text dark:text-dark-text font-medium">View Leaderboard</p>
-              <p className="text-gray-500 dark:text-gray-400 text-sm">See your ranking</p>
-            </div>
-          </Link>
-          <Link
-            to="/challenges"
-            className="flex items-center gap-3 p-4 bg-accent/10 dark:bg-dark-accent/10 
-                   border border-accent/20 dark:border-dark-accent/20 rounded-lg 
-                   hover:bg-accent/20 dark:hover:bg-dark-accent/20 
-                   transition-all duration-200 group"
-          >
-            <Calendar className="w-6 h-6 text-accent dark:text-dark-accent group-hover:scale-110 transition-transform duration-200" />
-            <div className="text-left">
-              <p className="text-text dark:text-dark-text font-medium">Quest Lines</p>
-              <p className="text-gray-500 dark:text-gray-400 text-sm">Available: {roadmaps.length}</p>
-            </div>
-          </Link>
+          {quickActions.map((action, idx) => (
+            <Link
+              key={idx}
+              to={action.link}
+              className="flex items-center gap-4 p-4 bg-gradient-to-br from-primary/10 dark:from-dark-primary/10 to-secondary/10 dark:to-dark-secondary/10 border border-primary/20 dark:border-dark-primary/20 rounded-lg hover:border-primary/50 dark:hover:border-dark-primary/50 hover:shadow-lg transition-all duration-200 group"
+            >
+              <action.icon className="w-8 h-8 text-primary dark:text-dark-primary group-hover:scale-110 transition-transform duration-200" />
+              <div className="flex-1">
+                <p className="text-text dark:text-dark-text font-semibold">{action.label}</p>
+                <p className="text-gray-600 dark:text-gray-400 text-sm">{action.desc}</p>
+              </div>
+              <ArrowRight className="w-5 h-5 text-primary dark:text-dark-primary opacity-0 group-hover:opacity-100 transition-opacity duration-200" />
+            </Link>
+          ))}
         </div>
-      </div>
+      </motion.div>
     </div>
   );
 };

@@ -1,7 +1,7 @@
 import logo from '../assets/logo/blue.png';
 import React, { useState } from 'react';
 import { NavLink } from 'react-router-dom'; 
-import { Home, Trophy, Clipboard, Bell, User, LogOut, Sun, Moon, Menu, X } from 'lucide-react';
+import { Home, Bell, User, LogOut, Sun, Moon, Menu, X, Briefcase, ClipboardList } from 'lucide-react';
 import { useTheme } from '../contexts/ThemeContext';
 
 function MyComponent() {
@@ -40,8 +40,9 @@ const Navigation = ({ onLogout, unreadNotifications, onToggle, className }) => {
 
   const navItems = [
     { id: 'dashboard', label: 'Dashboard', icon: Home, path: '/dashboard' },
-    { id: 'challenges', label: 'Challenges', icon: Clipboard, path: '/challenges' },
-    { id: 'leaderboard', label: 'Leaderboard', icon: Trophy, path: '/leaderboard' },
+    { id: 'jobs', label: 'Jobs', icon: Briefcase, path: '/jobs' },
+    { id: 'applications', label: 'Applications', icon: ClipboardList, path: '/applications' },
+    { id: 'profile', label: 'Profile', icon: User, path: '/profile' },
   ];
 
   const getNavLinkClass = ({ isActive }) =>
@@ -121,14 +122,10 @@ const Navigation = ({ onLogout, unreadNotifications, onToggle, className }) => {
 
         {/* Header */}
         <div className={`flex items-center mb-6 flex-shrink-0 transition-all duration-300 ${isCollapsed && !isMobile ? 'justify-center' : 'gap-3'}`}>
-          <img 
-            src={logo} 
-            alt="Logo" 
-            className={`transition-all duration-300 ${isCollapsed && !isMobile ? 'w-8 h-auto' : 'w-20 h-auto'}`} 
-          />
+
           {(!isCollapsed || isMobile) && (
             <h1 className="text-xl font-bold text-cyanblue dark:text-dark-cyanblue whitespace-nowrap overflow-hidden">
-              Recruitment Portal
+              BetterATS
             </h1>
           )}
         </div>
